@@ -1,0 +1,34 @@
+{
+  "name": "rsas-cdn-relay",
+  "version": "2.0.0",
+  "description": "RSAS CDN Relay Manager — browser dashboard for RSAS relay nodes",
+  "main": "src/standalone.js",
+  "scripts": {
+    "start": "node src/standalone.js",
+    "dev": "node src/standalone.js",
+    "build": "pkg . --out-path dist",
+    "build:win": "pkg . --targets node18-win-x64 --out-path dist --output rsas-cdn-relay-win.exe",
+    "build:linux": "pkg . --targets node18-linux-x64 --out-path dist --output rsas-cdn-relay-linux"
+  },
+  "bin": "src/standalone.js",
+  "pkg": {
+    "targets": [
+      "node18-win-x64",
+      "node18-linux-x64"
+    ],
+    "assets": [
+      "src/frontend/**/*"
+    ],
+    "outputPath": "dist"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "fast-xml-parser": "^4.4.1",
+    "node-cron": "^3.0.3",
+    "node-fetch": "^2.7.0"
+  },
+  "devDependencies": {
+    "pkg": "^5.8.1"
+  }
+}

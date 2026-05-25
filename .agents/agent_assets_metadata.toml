@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "YT_cjONOS9JrKfH6-qCOZ"
+uri = "file://dist/rsas-cdn-relay-win.tar.gz"
+type = "unspecified"
+title = "Windows x64 (.exe inside)"
+
+[[outputs]]
+id = "DOzmtD2O4KEJLQosNqlP0"
+uri = "file://dist/rsas-cdn-relay-linux.tar.gz"
+type = "unspecified"
+title = "Linux x64 — Debian/Ubuntu 24.04+"

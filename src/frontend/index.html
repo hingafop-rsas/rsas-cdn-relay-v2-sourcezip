@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RSAS CDN Relay Manager</title>
+<style>
+:root{
+  --bg:#0f172a; --surface:#1e293b; --surface2:#162032; --border:#2d3f55;
+  --accent:#38bdf8; --green:#4ade80; --red:#f87171; --amber:#fbbf24;
+  --text:#e2e8f0; --muted:#7a93b0; --radius:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.6 'Inter','Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+
+/* Header */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:15px;font-weight:700;color:#fff}
+.badge{font-size:11px;padding:2px 10px;border-radius:20px;font-weight:600;border:1px solid currentColor}
+.ok{color:var(--green)}.err{color:var(--red)}.warn{color:var(--amber)}
+.ms-auto{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* Tabs */
+nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 18px;display:flex;gap:2px;overflow-x:auto}
+nav button{background:none;border:none;color:var(--muted);padding:10px 14px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s}
+nav button:hover{color:var(--text)}
+nav button.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* Layout */
+main{flex:1;padding:20px;overflow-y:auto;max-width:1100px;width:100%;margin:0 auto}
+.panel{display:none}.panel.active{display:block}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.card+.card{margin-top:14px}
+.card-title{font-size:13px;font-weight:700;color:#fff;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:680px){.two-col{grid-template-columns:1fr}}
+
+/* Stat boxes */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.stat .val{font-size:28px;font-weight:700;color:#fff;line-height:1.2;margin-top:2px}
+.stat .sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* Mount cards */
+.mounts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.mount-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.mount-name{font-size:13px;font-weight:700;color:var(--accent);font-family:monospace}
+.now-playing{font-size:12px;color:var(--text);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mount-meta{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* Forms */
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.field label{font-size:12px;color:var(--muted);font-weight:500}
+.field input,.field select{background:#0a1628;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 10px;font-size:13px;width:100%;outline:none;transition:border-color .15s}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.check-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:12px}
+.check-row input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:opacity .15s}
+.btn:hover{opacity:.85}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-blue{background:var(--accent);color:#0a1628}
+.btn-green{background:var(--green);color:#0a1628}
+.btn-red{background:var(--red);color:#0a1628}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{color:var(--text);border-color:var(--text)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+
+/* Help boxes */
+.help{background:#0a1e38;border:1px solid #1e3a5f;border-radius:6px;padding:12px 14px;font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px}
+.help b{color:var(--text)}
+.help code{background:#0f172a;border:1px solid var(--border);padding:1px 5px;border-radius:3px;font-size:11px;color:var(--accent)}
+
+/* Tables */
+.tbl-wrap{overflow-x:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:7px 10px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+td{padding:8px 10px;border-bottom:1px solid #1a2840}
+tr:hover td{background:#162032}
+
+/* Relay cards */
+.relay-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.relay-card .ri{flex:1;min-width:0}
+.relay-card .r-url{font-size:12px;color:var(--accent);word-break:break-all}
+.relay-card .r-mount{font-size:11px;color:var(--muted);margin-top:3px}
+
+/* SSL progress */
+.prog{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:8px}
+.prog-fill{height:100%;border-radius:3px;transition:width .4s}
+
+/* Toast */
+#toasts{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:9999}
+.toast{padding:10px 16px;border-radius:8px;font-size:13px;font-weight:500;opacity:0;transform:translateY(6px);transition:all .2s;max-width:340px;border:1px solid}
+.toast.show{opacity:1;transform:none}
+.toast.ok{background:#052e16;color:var(--green);border-color:var(--green)}
+.toast.err{background:#2d0b0b;color:var(--red);border-color:var(--red)}
+.toast.info{background:#0c1e38;color:var(--accent);border-color:var(--accent)}
+
+/* Misc */
+.empty{text-align:center;padding:40px;color:var(--muted);font-size:13px}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .6s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+pre.raw{background:#070d1a;border:1px solid var(--border);border-radius:6px;padding:12px;font-size:11px;overflow:auto;max-height:400px;color:var(--muted);white-space:pre-wrap;word-break:break-all;margin-top:10px}
+.result{font-size:12px;color:var(--muted);margin-top:10px;padding:8px 10px;background:#0a1628;border-radius:4px;border:1px solid var(--border)}
+.result.ok-r{color:var(--green);border-color:#052e16}.result.err-r{color:var(--red);border-color:#2d0b0b}
+.cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.cfg-grid{grid-template-columns:1fr}}
+.pill{display:inline-block;padding:1px 8px;border-radius:12px;font-size:11px;font-weight:600}
+.pill-g{background:#052e16;color:var(--green)}.pill-r{background:#2d0b0b;color:var(--red)}.pill-a{background:#2d1600;color:var(--amber)}
+.sep{border:none;border-top:1px solid var(--border);margin:16px 0}
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M20.07 4.93a10 10 0 0 1 0 14.14"/><path d="M3.93 19.07a10 10 0 0 1 0-14.14"/></svg>
+  <h1>RSAS CDN Relay Manager</h1>
+  <span id="statusBadge" class="badge warn">Connecting…</span>
+  <div class="ms-auto">
+    <span id="hostLabel" style="font-size:11px;color:var(--muted)"></span>
+    <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px" onclick="showTab('settings')">⚙ Settings</button>
+  </div>
+</header>
+
+<nav>
+  <button class="active" data-tab="health">📊 Health &amp; Mounts</button>
+  <button data-tab="relays">🔗 Relay Manager</button>
+  <button data-tab="tools">🛠 Tools</button>
+  <button data-tab="ssl">🔒 SSL</button>
+  <button data-tab="settings">⚙ Settings</button>
+</nav>
+
+<main>
+
+<!-- ══════════════════════════════════════════════════════
+     TAB 1 — HEALTH & MOUNTS
+     Shows live server stats and all active mount streams.
+     Auto-refreshes every 10 seconds.
+══════════════════════════════════════════════════════ -->
+<section id="health" class="panel active">
+
+  <div class="help">
+    <b>Health &amp; Mounts</b> — Shows your RSAS server's live stats. A <b>mount</b> is one audio stream
+    (e.g. <code>/radio</code>). Each card shows its listener count, audio format, and current track.
+    This refreshes automatically every 10 seconds once connected.
+  </div>
+
+  <div id="statsRow" class="stats-row"></div>
+  <div id="mountsGrid" class="mounts-grid"></div>
+  <div id="healthEmpty" class="empty" style="display:none">
+    📡 No data — configure your RSAS server in <b>Settings</b> and click Test Connection.
+  </div>
+
+  <div style="margin-top:14px;display:flex;align-items:center;gap:10px">
+    <button class="btn btn-ghost" onclick="refreshHealth()">↻ Refresh now</button>
+    <span id="healthTs" style="font-size:11px;color:var(--muted)"></span>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════════════════
+     TAB 2 — RELAY MANAGER
+     Reads & writes rsas.xml to add/remove relay entries.
+     Requires RSAS_CONFIG_PATH to be set in Settings.
+══════════════════════════════════════════════════════ -->
+<section id="relays" class="panel">
+
+  <div class="help">
+    <b>What is a relay?</b> A relay makes your RSAS server copy a stream from an <b>origin server</b>
+    and re-serve it locally. Listeners connect to your relay; your relay pulls from origin only when needed.<br><br>
+    <b>Requires:</b> Set the <b>rsas.xml path</b> in Settings so this app can write relay config.
+    Typical paths: <code>/etc/rsas/rsas.xml</code> (Linux) · <code>C:\rsas\rsas.xml</code> (Windows).<br><br>
+    <b>You can add as many relays as you like.</b> Each relay needs a unique <b>Local Mount</b> name.
+  </div>
+
+  <div id="relayConfigNote" style="display:none"></div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">➕ Add / Update Relay</div>
+
+      <div class="field">
+        <label>Origin URL — the source stream to relay</label>
+        <input id="rOrigin" placeholder="https://origin.example.com:8443/main  or  http://1.2.3.4:8000/radio">
+      </div>
+      <div class="field">
+        <label>Local Mount — the name listeners will use on <em>this</em> server</label>
+        <input id="rMount" placeholder="/relay-1">
+      </div>
+      <div class="field">
+        <label>Max Listeners on this relay</label>
+        <input id="rMax" type="number" value="500">
+      </div>
+      <div class="field">
+        <label>Mount Source Password (written into rsas.xml)</label>
+        <input id="rPass" type="password" placeholder="Leave blank to use default">
+      </div>
+      <div class="check-row">
+        <input id="rOnDemand" type="checkbox" checked>
+        <span><b>On-Demand</b> — only connect to origin when a listener arrives (recommended — saves bandwidth)</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-green" onclick="addRelay()">Add Relay &amp; Reload RSAS</button>
+      </div>
+      <div id="relayAddResult" class="result" style="display:none"></div>
+    </div>
+
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <span style="font-weight:700;color:#fff">Configured Relays</span>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px" onclick="loadRelays()">↻ Refresh</button>
+      </div>
+      <div id="relayList"><div class="empty"><span class="spin"></span></div></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════════════════
+     TAB 3 — TOOLS
+     Metadata update + Source control (kick / move listeners)
+══════════════════════════════════════════════════════ -->
+<section id="tools" class="panel">
+  <div class="two-col">
+
+    <!-- Metadata -->
+    <div class="card">
+      <div class="card-title">🎵 Update Now Playing Metadata</div>
+      <div class="help" style="margin-bottom:14px">
+        <b>What this does:</b> Sends the current song name to RSAS so that players, stats pages,
+        and directory listings show the correct track.<br><br>
+        <b>Mount</b> — the stream name on <em>your RSAS server</em> you want to update (e.g. <code>/radio</code>).<br>
+        <b>Artist / Title</b> — the track info. RSAS combines them as <code>Artist - Title</code>.<br><br>
+        <b>Note:</b> Most radio playout software (SAM, Zara, Centova) can do this automatically via Icecast
+        metadata. Use this tab for manual updates or testing.
+      </div>
+      <div class="field"><label>Mount (e.g. /radio)</label><input id="metaMount" placeholder="/radio"></div>
+      <div class="field"><label>Artist</label><input id="metaArtist" placeholder="Daft Punk"></div>
+      <div class="field"><label>Title</label><input id="metaTitle" placeholder="Harder Better Faster Stronger"></div>
+      <div class="btn-row"><button class="btn btn-blue" onclick="updateMeta()">Update Now Playing</button></div>
+      <div id="metaResult" class="result" style="display:none"></div>
+    </div>
+
+    <!-- Source Control -->
+    <div>
+      <div class="card">
+        <div class="card-title">⚡ Kick Source Encoder</div>
+        <div class="help" style="margin-bottom:12px">
+          <b>What this does:</b> Forces the encoder that is currently streaming to <em>disconnect</em> from
+          a mount. Use this if your encoder has crashed and left a ghost connection, or to force a failover.
+          <br><br>
+          <b>Mount</b> — the mount name on your RSAS server (e.g. <code>/radio</code>).
+        </div>
+        <div class="field"><label>Mount (e.g. /radio)</label><input id="kickMount" placeholder="/radio"></div>
+        <div class="btn-row"><button class="btn btn-red" onclick="kickSource()">Kick Source</button></div>
+        <div id="kickResult" class="result" style="display:none"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-title">↔ Move All Listeners</div>
+        <div class="help" style="margin-bottom:12px">
+          <b>What this does:</b> Redirects all current listeners from one mount to another.
+          Useful for maintenance — move listeners to a backup stream before stopping the main one.
+        </div>
+        <div class="field"><label>From Mount</label><input id="moveFrom" placeholder="/radio"></div>
+        <div class="field"><label>To Mount</label><input id="moveTo" placeholder="/backup"></div>
+        <div class="btn-row"><button class="btn btn-blue" onclick="moveListeners()">Move Listeners</button></div>
+        <div id="moveResult" class="result" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Raw Stats -->
+  <div class="card" style="margin-top:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div class="card-title" style="margin:0">📄 Raw XML Stats</div>
+      <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px" onclick="loadRaw()">↻ Load</button>
+    </div>
+    <div class="help" style="margin-top:10px;margin-bottom:0">
+      Icecast-compatible XML stats from <code>/admin/stats</code>. Useful for debugging or feeding third-party
+      stats tools that expect Icecast format.
+    </div>
+    <pre class="raw" id="rawBox">Click ↻ Load to fetch XML stats.</pre>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════════════════
+     TAB 4 — SSL MANAGER
+══════════════════════════════════════════════════════ -->
+<section id="ssl" class="panel">
+  <div class="help">
+    <b>When to use this SSL tab:</b><br>
+    • <b>Private / LAN relay node</b> (no public domain) → Use this tab to generate a <b>self-signed certificate</b>.
+      RSAS will serve HTTPS on port 8443. Browsers will show a warning you click past — fine for internal use.<br>
+    • <b>Public relay with a real domain</b> (e.g. relay1.mystation.com) → Use
+      <b>Let's Encrypt / certbot</b> instead — free, trusted, auto-renews. This tab is not needed.<br>
+    • <b>CDN origin server</b> — same rules as above.<br><br>
+    <b>The certificate is for your relay server's own HTTPS.</b> It is not a domain certificate for listeners'
+    players — players just connect to <code>https://your-server-ip:8443/mount</code>.
+    Auto-renewal runs daily at 03:00 and regenerates when fewer than 7 days remain.
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="card-title">Current Certificate</div>
+      <div id="certCard"><div class="empty">No certificate found.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Generate / Renew</div>
+      <div class="cfg-grid">
+        <div class="field"><label>Common Name (CN)</label><input id="sslCN" value="rsas-cdn" placeholder="rsas-cdn"></div>
+        <div class="field"><label>Organisation</label><input id="sslOrg" value="My Radio" placeholder="My Radio"></div>
+        <div class="field"><label>Country (2 letters)</label><input id="sslCountry" value="US" maxlength="2"></div>
+        <div class="field"><label>State / Province</label><input id="sslState" value="NY" placeholder="NY"></div>
+      </div>
+      <div class="field"><label>Extra SANs (optional, e.g. <code>DNS:relay.mystation.com</code>)</label>
+        <input id="sslSan" placeholder="DNS:relay.mystation.com,IP:1.2.3.4"></div>
+      <div class="btn-row">
+        <button class="btn btn-blue" onclick="genCert()">Generate Certificate</button>
+      </div>
+      <div id="sslResult" class="result" style="display:none"></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════════════════════════════════════════════════════
+     TAB 5 — SETTINGS
+══════════════════════════════════════════════════════ -->
+<section id="settings" class="panel">
+  <div class="help">
+    <b>Password is optional.</b> RSAS health stats are publicly accessible without authentication.
+    Only the <code>/admin/*</code> endpoints (Raw Stats, Kick, Move Listeners, Metadata) require the admin password.
+    If you only use Health and Relay Manager, you can leave the password blank.<br><br>
+    <b>rsas.xml path</b> is only needed for the Relay Manager tab (so this app can add/remove relay entries).
+    It is not needed for health monitoring.
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔌 RSAS Connection</div>
+    <div class="cfg-grid">
+      <div class="field"><label>RSAS Host (IP or hostname)</label>
+        <input id="cfgHost" placeholder="127.0.0.1 or your-server-ip"></div>
+      <div class="field"><label>RSAS Port</label>
+        <input id="cfgPort" placeholder="8000"></div>
+      <div class="field" style="grid-column:1/-1"><label>Admin Password (optional — only needed for kick/move/metadata/raw stats)</label>
+        <input id="cfgPass" type="password" placeholder="Leave blank if not needed"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-blue" onclick="saveSettings()">Save &amp; Apply</button>
+      <button class="btn btn-ghost" onclick="testConn()">🔌 Test Connection</button>
+    </div>
+    <div id="connResult" class="result" style="display:none"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">📁 File Paths (for Relay Manager &amp; SSL)</div>
+    <div class="cfg-grid">
+      <div class="field" style="grid-column:1/-1">
+        <label>rsas.xml Path — needed to add/remove relays</label>
+        <input id="cfgXml" placeholder="/etc/rsas/rsas.xml  or  C:\rsas\rsas.xml">
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>SSL Cert Directory</label>
+        <input id="cfgCert" placeholder="/etc/rsas/certs  or  C:\rsas\certs">
+      </div>
+      <div class="field">
+        <label>RSAS Reload Method (after writing rsas.xml)</label>
+        <select id="cfgReload">
+          <option value="auto">Auto (Linux=systemctl, Windows=NSSM)</option>
+          <option value="systemctl">systemctl reload rsas</option>
+          <option value="nssm">nssm restart rsas</option>
+          <option value="none">None — I will restart RSAS manually</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Dashboard Port</label>
+        <input id="cfgProxyPort" placeholder="3000">
+      </div>
+    </div>
+    <div class="btn-row"><button class="btn btn-blue" onclick="saveSettings()">Save &amp; Apply</button></div>
+    <div id="pathResult" class="result" style="display:none"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px;font-size:12px;color:var(--muted);line-height:1.8">
+    <div class="card-title">📋 Quick Start Guide</div>
+    <ol style="padding-left:18px">
+      <li>Enter your RSAS Host and Port above, click <b>Save &amp; Apply</b>, then <b>Test Connection</b>.</li>
+      <li>Go to <b>Health &amp; Mounts</b> — you should see your server's live stats.</li>
+      <li>To add relay streams: set the <b>rsas.xml path</b>, then go to <b>Relay Manager</b>.</li>
+      <li>To serve HTTPS streams: go to <b>SSL</b> tab and generate a certificate.</li>
+      <li>For Linux: run <code>sudo systemctl enable --now rsas-cdn-relay</code> to start on boot.</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+const A = '/proxy/api', R = '/proxy/relay', S = '/proxy/ssl', C = '/proxy/config';
+
+// ── Tab routing ───────────────────────────────────────────────────────────
+function showTab(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById(id)?.classList.add('active');
+  document.querySelector(`[data-tab="${id}"]`)?.classList.add('active');
+  if (id === 'relays')  loadRelays();
+  if (id === 'ssl')     loadCert();
+  if (id === 'settings') loadSettings();
+}
+document.querySelectorAll('nav button').forEach(b =>
+  b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const c = document.getElementById('toasts');
+  const el = Object.assign(document.createElement('div'), { className: `toast ${type}`, textContent: msg });
+  c.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, 3500);
+}
+
+// ── Fetch helper ──────────────────────────────────────────────────────────
+async function apiFetch(url, opts = {}) {
+  const r = await fetch(url, opts);
+  const ct = r.headers.get('content-type') || '';
+  const body = ct.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(typeof body === 'object' ? (body.error || JSON.stringify(body)) : body);
+  return body;
+}
+
+// ── Set result div ────────────────────────────────────────────────────────
+function setResult(id, msg, ok) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = `result ${ok ? 'ok-r' : 'err-r'}`;
+  el.style.display = 'block';
+}
+
+// ── HEALTH ────────────────────────────────────────────────────────────────
+async function refreshHealth() {
+  const badge = document.getElementById('statusBadge');
+  badge.textContent = '…'; badge.className = 'badge warn';
+  try {
+    const d = await apiFetch(`${A}/health`);
+    badge.textContent = 'Connected'; badge.className = 'badge ok';
+    document.getElementById('healthTs').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    document.getElementById('healthEmpty').style.display = 'none';
+
+    document.getElementById('statsRow').innerHTML = [
+      { l: 'Total Listeners', v: d.total_listener_count ?? '—', s: 'across all mounts' },
+      { l: 'Active Sources',  v: d.total_source_count  ?? '—', s: 'live encoders' },
+      { l: 'Server',          v: (d.server || 'RSAS').split('/')[0], s: d.server || '' },
+    ].map(x => `<div class="stat"><div class="lbl">${x.l}</div><div class="val">${x.v}</div><div class="sub">${x.s}</div></div>`).join('');
+
+    const mounts = Object.entries(d.mounts || {});
+    document.getElementById('mountsGrid').innerHTML = mounts.length
+      ? mounts.map(([n, m]) => `
+        <div class="mount-card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="mount-name">${n}</span>
+            <span class="pill ${(m.listener_count||0) > 0 ? 'pill-g' : 'pill-a'}">${m.listener_count ?? 0} listeners</span>
+          </div>
+          ${m.metadata?.now_playing ? `<div class="now-playing">🎵 ${m.metadata.now_playing}</div>` : ''}
+          <div class="mount-meta">
+            ${m.format ? `${m.format.codec ?? ''}${m.format.bitrate ? ' · ' + m.format.bitrate + ' kbps' : ''}` : ''}
+            ${m.source_ip ? ' · src ' + m.source_ip : ''}
+          </div>
+        </div>`).join('')
+      : '<div class="empty" style="grid-column:1/-1">No active mounts — is RSAS streaming?</div>';
+  } catch (e) {
+    badge.textContent = 'Offline'; badge.className = 'badge err';
+    document.getElementById('statsRow').innerHTML = '';
+    document.getElementById('mountsGrid').innerHTML = '';
+    document.getElementById('healthEmpty').style.display = 'block';
+  }
+}
+
+// ── RELAY MANAGER ─────────────────────────────────────────────────────────
+async function loadRelays() {
+  document.getElementById('relayList').innerHTML = '<div class="empty"><span class="spin"></span></div>';
+  const note = document.getElementById('relayConfigNote');
+  try {
+    const d = await apiFetch(`${R}/list`);
+
+    if (d.error) {
+      note.innerHTML = `<div class="help" style="border-color:#f87171;color:#f87171;margin-bottom:14px">
+        ⚠ ${d.error}</div>`;
+      note.style.display = 'block';
+    } else { note.style.display = 'none'; }
+
+    if (!d.relays?.length) {
+      document.getElementById('relayList').innerHTML = '<div class="empty">No relays configured yet.<br>Use the form to add your first relay.</div>';
+      return;
+    }
+    document.getElementById('relayList').innerHTML = d.relays.map(r => `
+      <div class="relay-card">
+        <div class="ri">
+          <div class="r-url">↪ ${r.url}</div>
+          <div class="r-mount">Local: <code style="color:var(--accent)">${r['local-mount']}</code>
+            &nbsp;·&nbsp; ${r['on-demand'] == 1 ? 'On-demand' : 'Persistent'}</div>
+        </div>
+        <button class="btn btn-red" style="padding:4px 10px;font-size:11px;flex-shrink:0"
+          onclick="removeRelay('${r['local-mount']}')">✕ Remove</button>
+      </div>`).join('');
+  } catch (e) {
+    document.getElementById('relayList').innerHTML = `<div class="empty" style="color:var(--red)">${e.message}</div>`;
+  }
+}
+
+async function addRelay() {
+  const originUrl  = document.getElementById('rOrigin').value.trim();
+  const localMount = document.getElementById('rMount').value.trim();
+  const maxListeners = parseInt(document.getElementById('rMax').value) || 500;
+  const onDemand   = document.getElementById('rOnDemand').checked;
+  const mountPass  = document.getElementById('rPass').value.trim();
+  const res = 'relayAddResult';
+
+  if (!originUrl)  return setResult(res, 'Origin URL is required', false);
+  if (!localMount) return setResult(res, 'Local Mount is required (e.g. /relay-1)', false);
+  if (!localMount.startsWith('/')) return setResult(res, 'Local Mount must start with / (e.g. /relay-1)', false);
+
+  try {
+    const d = await apiFetch(`${R}/add`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ originUrl, localMount, maxListeners, onDemand, mountPass }),
+    });
+    setResult(res, '✓ ' + d.message, true);
+    toast('Relay added!', 'ok');
+    // Clear form
+    document.getElementById('rOrigin').value = '';
+    document.getElementById('rMount').value  = '';
+    document.getElementById('rPass').value   = '';
+    loadRelays();
+  } catch (e) {
+    setResult(res, '✗ ' + e.message, false);
+    toast(e.message, 'err');
+  }
+}
+
+async function removeRelay(mount) {
+  if (!confirm(`Remove relay for ${mount}?`)) return;
+  try {
+    const d = await apiFetch(`${R}/remove`, {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localMount: mount }),
+    });
+    toast(d.message || 'Relay removed', 'ok');
+    loadRelays();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ── METADATA ──────────────────────────────────────────────────────────────
+async function updateMeta() {
+  const mount  = document.getElementById('metaMount').value.trim();
+  const artist = document.getElementById('metaArtist').value.trim();
+  const title  = document.getElementById('metaTitle').value.trim();
+  if (!mount)  return setResult('metaResult', 'Mount is required (e.g. /radio)', false);
+  try {
+    await apiFetch(`${A}/metadata`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mount, artist, title }),
+    });
+    setResult('metaResult', `✓ Now playing updated: ${[artist,title].filter(Boolean).join(' - ')}`, true);
+    toast('Metadata updated!', 'ok');
+  } catch (e) { setResult('metaResult', '✗ ' + e.message, false); }
+}
+
+// ── SOURCE CONTROL ────────────────────────────────────────────────────────
+async function kickSource() {
+  const mount = document.getElementById('kickMount').value.trim();
+  if (!mount) return setResult('kickResult', 'Mount required (e.g. /radio)', false);
+  if (!confirm(`Force-disconnect the encoder from ${mount}?`)) return;
+  try {
+    await apiFetch(`${A}/kick`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mount }) });
+    setResult('kickResult', '✓ Source encoder kicked', true);
+    toast('Source kicked!', 'ok');
+  } catch (e) { setResult('kickResult', '✗ ' + e.message, false); }
+}
+
+async function moveListeners() {
+  const from = document.getElementById('moveFrom').value.trim();
+  const to   = document.getElementById('moveTo').value.trim();
+  if (!from || !to) return setResult('moveResult', 'Both From and To mounts are required', false);
+  try {
+    await apiFetch(`${A}/movelisteners`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mount: from, dest: to }) });
+    setResult('moveResult', `✓ Listeners moved from ${from} to ${to}`, true);
+    toast('Listeners moved!', 'ok');
+  } catch (e) { setResult('moveResult', '✗ ' + e.message, false); }
+}
+
+// ── RAW STATS ─────────────────────────────────────────────────────────────
+async function loadRaw() {
+  document.getElementById('rawBox').textContent = 'Loading…';
+  try {
+    document.getElementById('rawBox').textContent = await apiFetch(`${A}/admin/stats`);
+  } catch (e) {
+    document.getElementById('rawBox').textContent = 'Error: ' + e.message;
+  }
+}
+
+// ── SSL ───────────────────────────────────────────────────────────────────
+async function loadCert() {
+  try {
+    const i = await apiFetch(`${S}/info`);
+    const pct = Math.round((i.daysUntilRenewal / 90) * 100);
+    const col = i.daysUntilRenewal <= 7 ? 'var(--red)' : i.daysUntilRenewal <= 20 ? 'var(--amber)' : 'var(--green)';
+    document.getElementById('certCard').innerHTML = `
+      <div class="card" style="border-left:3px solid ${col}">
+        <div style="display:grid;gap:6px;font-size:13px">
+          <div><span style="color:var(--muted)">Subject: </span>${i.subject || '—'}</div>
+          <div><span style="color:var(--muted)">Valid from: </span>${i.notBefore}</div>
+          <div><span style="color:var(--muted)">Expires: </span>${i.notAfter}</div>
+          <div><span style="color:var(--muted)">Days remaining: </span><b style="color:${col}">${i.daysUntilRenewal}</b></div>
+        </div>
+        <div class="prog" style="margin-top:10px">
+          <div class="prog-fill" style="width:${pct}%;background:${col}"></div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">
+          Auto-renews when ≤7 days remain (daily check at 03:00)
+        </div>
+      </div>`;
+  } catch (_) {
+    document.getElementById('certCard').innerHTML = '<div class="empty">No certificate found. Generate one →</div>';
+  }
+}
+
+async function genCert() {
+  const opts = {
+    cn: document.getElementById('sslCN').value.trim() || 'rsas-cdn',
+    org: document.getElementById('sslOrg').value.trim() || 'My Radio',
+    country: document.getElementById('sslCountry').value.trim() || 'US',
+    state: document.getElementById('sslState').value.trim() || 'NY',
+    san: document.getElementById('sslSan').value.trim(),
+  };
+  setResult('sslResult', '⌛ Generating RSA-4096 key… (10–30s)', true);
+  try {
+    const d = await apiFetch(`${S}/generate`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts) });
+    setResult('sslResult', '✓ ' + d.message, true);
+    toast('Certificate generated!', 'ok');
+    loadCert();
+  } catch (e) { setResult('sslResult', '✗ ' + e.message, false); }
+}
+
+// ── SETTINGS ──────────────────────────────────────────────────────────────
+async function loadSettings() {
+  try {
+    const s = await apiFetch(`${C}/current`);
+    document.getElementById('cfgHost').value       = s.RSAS_HOST || '';
+    document.getElementById('cfgPort').value       = s.RSAS_PORT || '';
+    document.getElementById('cfgPass').placeholder = s.ADMIN_PASS ? '(password set — enter new to change)' : 'Leave blank if not needed';
+    document.getElementById('cfgXml').value        = s.RSAS_CONFIG_PATH || '';
+    document.getElementById('cfgCert').value       = s.CERT_DIR || '';
+    document.getElementById('cfgReload').value     = s.RSAS_RELOAD_METHOD || 'auto';
+    document.getElementById('cfgProxyPort').value  = s.PROXY_PORT || '3000';
+    document.getElementById('hostLabel').textContent = s.RSAS_HOST ? `${s.RSAS_HOST}:${s.RSAS_PORT}` : '';
+  } catch (_) {}
+}
+
+async function saveSettings() {
+  const body = {
+    RSAS_HOST:          document.getElementById('cfgHost').value.trim(),
+    RSAS_PORT:          document.getElementById('cfgPort').value.trim() || '8000',
+    ADMIN_PASS:         document.getElementById('cfgPass').value.trim(),
+    RSAS_CONFIG_PATH:   document.getElementById('cfgXml').value.trim(),
+    CERT_DIR:           document.getElementById('cfgCert').value.trim(),
+    RSAS_RELOAD_METHOD: document.getElementById('cfgReload').value,
+    PROXY_PORT:         document.getElementById('cfgProxyPort').value.trim(),
+  };
+  try {
+    const d = await apiFetch(`${C}/save`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    setResult('connResult', '✓ ' + d.message, true);
+    document.getElementById('hostLabel').textContent = `${body.RSAS_HOST}:${body.RSAS_PORT}`;
+    toast('Settings saved!', 'ok');
+  } catch (e) { setResult('connResult', '✗ ' + e.message, false); }
+}
+
+async function testConn() {
+  setResult('connResult', '⌛ Testing…', true);
+  try {
+    const d = await apiFetch(`${A}/test`);
+    if (d.ok) {
+      setResult('connResult', `✓ Connected to ${d.version} at ${d.host}:${d.port}`, true);
+      document.getElementById('statusBadge').textContent = 'Connected';
+      document.getElementById('statusBadge').className  = 'badge ok';
+      toast('Connection successful!', 'ok');
+    } else {
+      setResult('connResult', `✗ ${d.message}`, false);
+      toast(d.message, 'err');
+    }
+  } catch (e) { setResult('connResult', '✗ ' + e.message, false); }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+loadSettings().then(() => refreshHealth());
+setInterval(refreshHealth, 10000);
+</script>
+</body>
+</html>
